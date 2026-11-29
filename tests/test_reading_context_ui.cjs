@@ -74,7 +74,20 @@ const state = { version: 1, currentUserId: 'context-test', users: { 'context-tes
     await page.screenshot({ path: path.join(output, 'study-before-answer-desktop.png'), fullPage: true, animations: 'disabled' });
     await page.setViewportSize({ width: 390, height: 1000 });
     console.log('Original sentence replaces isolated word before answering, above choices on mobile and desktop: PASS');
-    await page.getByRole('button', { name: /猫/ }).click();
+    const choices = page.locator('button[aria-keyshortcuts]');
+    assert.deepEqual(await choices.evaluateAll(buttons => buttons.map(button => button.getAttribute('aria-keyshortcuts'))), ['Q', 'W', 'A', 'S']);
+    await choices.evaluateAll(buttons => {
+      window.choiceClicks = [];
+      buttons.forEach((button, index) => button.addEventListener('click', event => {
+        window.choiceClicks.push(index);
+        event.stopPropagation();
+      }, { once: true }));
+    });
+    for (const key of ['q', 'w', 'a', 's']) await page.keyboard.press(key);
+    assert.deepEqual(await page.evaluate(() => window.choiceClicks), [0, 1, 2, 3]);
+    const correctKey = await page.getByRole('button', { name: /猫/ }).getAttribute('aria-keyshortcuts');
+    await page.keyboard.press(correctKey.toLowerCase());
+    await page.waitForFunction(() => [...document.querySelectorAll('button')].some(button => button.textContent.includes('下一个 (Enter)') && !button.disabled));
     await block.waitFor();
     await verifyOriginal();
     await page.waitForTimeout(1600); // Beyond the old automatic advance delay.

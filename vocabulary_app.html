@@ -3458,12 +3458,26 @@
         }
       }, [currentIndex, appState, feedback, showHint, studyList]);
 
+      const recognitionChoiceGridRef = useRef(null);
+      const recognitionChoiceKeys = 'qwas';
+
       // Enter →「下一个」：答对 / 看提示 / 认词答错后可回车跳转
       useEffect(() => {
         if (appState !== 'study' || mnemonicRecallMode || unitSpellingPractice) return;
 
         const onKeyDown = (e) => {
-          if (e.key !== 'Enter' || e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+          if (e.isComposing || e.altKey || e.ctrlKey || e.metaKey) return;
+          if (e.key !== 'Enter') {
+            if (e.defaultPrevented || e.repeat || e.target?.isContentEditable || e.target?.closest?.('input, textarea, select')) return;
+            const index = recognitionChoiceKeys.indexOf(e.key.toLowerCase());
+            if (e.key.length !== 1 || index < 0) return;
+            const button = recognitionChoiceGridRef.current?.children[index];
+            if (!button || button.disabled) return;
+
+            e.preventDefault();
+            button.click();
+            return;
+          }
           const currentWord = studyList[currentIndex];
           if (!currentWord) return;
 
@@ -5694,11 +5708,12 @@ ${retry ? '上一次输出未通过格式或唯一正确性校验。现在必须
                   ) : recognitionChoiceStatus === 'rejected' ? (
                     <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-5 text-sm leading-6 text-amber-800">这道题无法生成四个含义明确、唯一正确的选项，已暂停出题以避免模棱两可。请使用提示学习后跳到下一词。</div>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
-                      {activeChoices.map(choice => (
+                    <div ref={recognitionChoiceGridRef} className="grid grid-cols-1 sm:grid-cols-2 gap-3 mt-4">
+                      {activeChoices.map((choice, index) => (
                         <button
                           key={choice.key}
                           type="button"
+                          aria-keyshortcuts={recognitionChoiceKeys[index]?.toUpperCase()}
                           onClick={() => handleChoiceSelect(choice)}
                           disabled={choicesLocked}
                           className={`text-left px-4 py-4 rounded-xl border-2 transition-all font-medium leading-snug ${getChoiceClassName(choice)} ${

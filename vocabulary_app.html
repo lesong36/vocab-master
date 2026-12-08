@@ -377,8 +377,13 @@
     const POS_LABEL_ZH = {
       n: '名词', v: '动词', adj: '形容词', adv: '副词',
       det: '限定词', pron: '代词', prep: '介词', conj: '连词',
-      num: '数词', phr: '短语',
+      num: '数词', phr: '短语', int: '感叹词', pro: '代词',
     };
+
+    const getWordPosLabel = (word) => getWordPos(word).split('/').map(part => {
+      const pos = part.trim().replace(/\.+$/, '');
+      return POS_LABEL_ZH[pos] || pos;
+    }).filter(Boolean).join(' / ');
 
     const buildCardStudyTip = (word, reviewedCard = null) => {
       if (isCollocationWord(word)) return '先读出英文，再说出中文意思。听标准朗读核对读音，不需要默写。';
@@ -5332,8 +5337,7 @@ ${retry ? '上一次输出未通过格式或唯一正确性校验。现在必须
           <div className={`print-grid grid gap-6 pb-12 ${printMode === 'mistakes' ? 'grid-cols-1 md:grid-cols-2' : 'grid-cols-2 md:grid-cols-3'}`}>
             {printList.map((w, index) => {
               const studyTip = buildCardStudyTip(w, mnemonicCards.get(mnemonicKey(w.section, w.english_word)));
-              const pos = getWordPos(w);
-              const posLabel = POS_LABEL_ZH[pos] || (w.pos || '').replace(/\.$/, '');
+              const posLabel = getWordPosLabel(w);
               return (
               <div key={`${w.id}-${index}`} className="print-card border-2 border-gray-800 rounded-xl flex flex-col bg-white overflow-hidden" style={{ minHeight: printMode === 'mistakes' ? '13rem' : '16rem' }}>
                 {/* Front of card (English) */}
@@ -5489,6 +5493,7 @@ ${retry ? '上一次输出未通过格式或唯一正确性校验。现在必须
 
         const recognitionMode = isRecognitionWord(currentWord);
         const sentenceMode = isSentenceExercise(currentWord);
+        const posLabel = getWordPosLabel(currentWord);
         const progress = ((currentIndex) / studyList.length) * 100;
         const liveWord = words.find(w => w.id === currentWord.id) || currentWord;
         const mistakeMeta = isInMistakeBook(liveWord) ? getMistakeLevel(liveWord) : null;
@@ -5734,7 +5739,8 @@ ${retry ? '上一次输出未通过格式或唯一正确性校验。现在必须
                 <>
                   <div className="my-8 flex flex-col items-center">
                     <h3 className="text-4xl font-bold text-gray-800 mb-2">{currentWord.chinese_meaning}</h3>
-                    
+                    {posLabel && <p className="text-sm font-medium text-gray-600">词性：{posLabel}</p>}
+
                     {renderWordIPA(currentWord)}
                     
                     {showHint && (
